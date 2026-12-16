@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F1EA">
-<meta name="description" content="لين أتيليه — ملابس وإكسسوارات">
-<title>لين أتيليه</title>
+<meta name="description" content="smsm store — ملابس وإكسسوارات">
+<title>smsm store</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icons/Icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="smsm store">
 <script>
   // Old dashboard links (?admin or #admin) go to the dashboard's own page.
   if (/admin/.test(location.search + location.hash)) location.replace('admin/');
@@ -212,7 +214,7 @@ form{padding:8px 20px 28px}
 <div id="app">
   <div id="home" class="view">
     <header>
-      <span class="logo">leen.</span>
+      <span class="logo">smsm.</span>
       <nav class="tabs">
         <button class="tab on" data-tab="runway">العرض</button>
         <button class="tab" data-tab="rail">الراك</button>
@@ -227,7 +229,7 @@ form{padding:8px 20px 28px}
   <div id="toast" role="status"></div>
   <div id="splash">
     <div class="c l"></div><div class="c r"></div>
-    <div class="mid"><div class="L">L<i></i></div><div class="w">LEEN&nbsp;&nbsp;ATELIER</div></div>
+    <div class="mid"><div class="L">S<i></i></div><div class="w">SMSM&nbsp;&nbsp;STORE</div></div>
     <button class="skip" id="skip">تخطي</button>
   </div>
 </div>
@@ -533,7 +535,7 @@ function renderRail() {
 function openProduct(p) {
   let sel = p.vs.length === 1 && p.vs[0].stock > 0 ? p.vs[0].id : null, packing = false;
   openOverlay(`<div class="sheethead">${ico.fwd}${ico.back}<button class="x" aria-label="سكّر">${ico.x}</button></div>
-    <div class="big">${p.acc ? '' : '<div class="bar"></div>'}<div class="art">${artHTML(p)}</div><div class="packed"><div class="pbag"><i></i><b>leen.</b></div></div><span class="r360">${ico.r360}</span></div>
+    <div class="big">${p.acc ? '' : '<div class="bar"></div>'}<div class="art">${artHTML(p)}</div><div class="packed"><div class="pbag"><i></i><b>smsm.</b></div></div><span class="r360">${ico.r360}</span></div>
     <div class="hint">${p.acc ? 'دوس على الزر حتى نحطها بالكيس' : 'اختار المقاس، بعدين دوس على القطعة'}</div>
     <h2 class="pname">${esc(p.name)}</h2><div class="pprice">${iqd(p.price)}</div>
     <div class="caps" style="margin-bottom:6px">${p.acc ? 'النوع' : 'المقاس'}</div><div id="psz"></div>
@@ -654,13 +656,13 @@ function showReceipt(o, items) {
   const units = items.reduce((a, i) => a + i.qty, 0);
   const teeth = Array.from({ length: 41 }, (_, i) => `${100 - i * 2.5},${i % 2 ? 0 : 4}`).join(' ');
   $('#receipt').innerHTML = `<div class="rhead">${ico.check}<span>تم الطلب</span><button id="rclose" aria-label="سكّر">${ico.x}</button></div>
-    <div class="paper"><div class="ptop"><div><div class="tiny">LEEN ATELIER</div><h2>وصل الطلب</h2></div><div class="seal">L</div></div><hr>
+    <div class="paper"><div class="ptop"><div><div class="tiny">SMSM STORE</div><h2>وصل الطلب</h2></div><div class="seal">S</div></div><hr>
       <div class="two"><div><div class="tiny">رقم الطلب</div><div class="v" dir="ltr">${esc(o.number)}</div></div><div style="text-align:left"><div class="tiny">التاريخ والوقت</div><div class="v" dir="ltr">${t.getFullYear()}/${two(t.getMonth() + 1)}/${two(t.getDate())}  ${two(t.getHours())}:${two(t.getMinutes())}</div></div></div><hr>
       ${items.map(i => `<div class="rl"><div>${esc(i.product_name)}<small>${esc(i.size)}  ·  ${i.qty} × ${iqd(i.unit_price_iqd)}</small></div><b>${iqd(i.unit_price_iqd * i.qty)}</b></div>`).join('')}<hr>
       <div class="tiny">القطع  ${items.length}    ·    الوحدات  ${units}    ·    التوصيل  ${iqd(o.delivery_iqd)}</div>
       <div class="rtotal"><span>الإجمالي</span><b>${iqd(o.total_iqd)}</b></div></div>
     <svg class="zig" viewBox="0 0 100 4" preserveAspectRatio="none"><polygon points="0,0 100,0 ${teeth}"/></svg>
-    <button class="back" id="rback">ارجع للأتيليه  ←</button>`;
+    <button class="back" id="rback">ارجع للمتجر  ←</button>`;
   history.replaceState({ page: 'receipt' }, '');
   show('receipt');
   const home = () => { show('home'); history.replaceState(null, ''); };
