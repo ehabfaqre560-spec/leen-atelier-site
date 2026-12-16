@@ -54,6 +54,39 @@
     @keyframes run { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
   </style>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // New-order alerts for the dashboard: sound, system notification, tab title.
+    (function () {
+      var reg = null, unseen = 0, base = document.title;
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('notify-sw.js').then(function (r) { reg = r; }).catch(function () {});
+      window.smsmNotifyState = function () { return 'Notification' in window ? Notification.permission : 'unsupported'; };
+      window.smsmAskNotify = function () {
+        if (!('Notification' in window)) return Promise.resolve('unsupported');
+        return Notification.requestPermission();
+      };
+      window.smsmBeep = function () {
+        try {
+          var C = window.AudioContext || window.webkitAudioContext, ctx = new C();
+          [[880, 0], [1175, 0.18], [1568, 0.36]].forEach(function (n) {
+            var o = ctx.createOscillator(), g = ctx.createGain();
+            o.frequency.value = n[0]; o.connect(g); g.connect(ctx.destination);
+            g.gain.setValueAtTime(0.0001, ctx.currentTime + n[1]);
+            g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + n[1] + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + n[1] + 0.25);
+            o.start(ctx.currentTime + n[1]); o.stop(ctx.currentTime + n[1] + 0.3);
+          });
+        } catch (e) {}
+      };
+      window.smsmNotify = function (title, body) {
+        if (document.hidden) { unseen++; document.title = '(' + unseen + ') طلب جديد — ' + base; }
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        var opt = { body: body, icon: 'icons/Icon-192.png', badge: 'icons/Icon-192.png', tag: 'order-' + Date.now(), lang: 'ar', dir: 'rtl' };
+        if (reg && reg.showNotification) { reg.showNotification(title, opt); return; }
+        try { new Notification(title, opt); } catch (e) {}
+      };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) { unseen = 0; document.title = base; } });
+    })();
+  </script>
 </head>
 <body>
   <!--
