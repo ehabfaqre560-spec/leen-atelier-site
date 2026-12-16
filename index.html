@@ -205,6 +205,7 @@ hr{border:0;border-top:1px solid var(--line);margin:6px 0}
 .qty b{min-width:18px;text-align:center;font-weight:400}
 .total{display:flex;align-items:flex-end;gap:12px;margin:12px 0}
 .total span{color:var(--muted);font-size:12px}.total b{margin-inline-start:auto;font:400 24px Amiri,serif}
+.total.sub,.total.disc{margin:6px 0}.total.sub b,.total.disc b{font:700 14px Cairo,sans-serif}
 
 /* checkout */
 #checkout{overflow-y:auto}
@@ -224,7 +225,7 @@ form{padding:8px 20px 28px}
 .fine{text-align:center;color:var(--muted);font-size:11px;margin-top:8px}
 
 /* receipt */
-#receipt{background:var(--magenta);color:#fff;overflow-y:auto;padding:12px 18px 18px}
+#receipt{background:var(--wine);color:#fff;overflow-y:auto;padding:12px 18px 18px}
 .rhead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;height:48px}
 .rhead button{margin-inline-start:auto;width:40px;height:40px;display:grid;place-items:center;color:#fff}
 .paper{background:#FBF5E6;color:var(--ink);padding:18px 18px 18px;position:relative;margin-top:8px}
@@ -242,9 +243,9 @@ form{padding:8px 20px 28px}
 
 /* splash */
 #splash{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;color:#fff;background:var(--cream)}
-#splash .c{position:absolute;top:0;bottom:0;width:calc(50% + 1px);background:repeating-linear-gradient(90deg,#8E0E43 0,#D01E63 calc(100%/14),#8E0E43 calc(100%/7));transition:transform .9s ease-in-out}
+#splash .c{position:absolute;top:0;bottom:0;width:calc(50% + 1px);background:var(--wine) repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0,rgba(255,255,255,.12) calc(100%/14),rgba(0,0,0,.18) calc(100%/7));transition:transform .9s ease-in-out}
 #splash .c.l{left:0}#splash .c.r{right:0}
-#splash.go .c.l{transform:translateX(-100%)}#splash.go .c.r{transform:translateX(100%)}
+#splash.go{background:transparent}#splash.go .mid{opacity:0}#splash.go .c.l{transform:translateX(-100%)}#splash.go .c.r{transform:translateX(100%)}
 #splash .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:opacity .9s}
 #splash.go .mid,#splash.go .skip{opacity:0}
 #splash .L{position:relative;font:italic 400 110px/1 Amiri,serif}
@@ -511,10 +512,12 @@ function restoreBag() {
   S.bag = raw.map(([id, q]) => { const m = S.byVariant.get(id); return m && m.v.stock > 0 ? { p: m.p, v: m.v, q: Math.min(q, cap(m.v)) } : null; }).filter(Boolean);
   saveBag();
 }
+// returns false when the bag already holds all the stock of that colour
 function addToBag(p, v) {
   const l = S.bag.find(x => x.v.id === v.id);
-  if (l) { if (l.q < cap(v)) l.q++; } else S.bag.push({ p, v, q: 1 });
+  if (l) { if (l.q >= cap(v)) return false; l.q++; } else if (cap(v) > 0) S.bag.push({ p, v, q: 1 }); else return false;
   saveBag();
+  return true;
 }
 function renderBadge() { const b = $('#badge'), n = bagCount(); b.textContent = n; b.classList.toggle('hidden', !n); }
 
@@ -565,6 +568,10 @@ function wireSlider(pane) {
   // scroll only the slider itself (scrollIntoView would also jump the whole page back to the top)
   const rtl = getComputedStyle(box).direction === 'rtl';
   const go = k => { i = (k + n) % n; box.scrollTo({ left: (rtl ? -1 : 1) * i * box.clientWidth, behavior: 'smooth' }); };
+  let held = 0;
+  box.addEventListener('pointerdown', () => { held = Date.now(); }, { passive: true });
+  box.addEventListener('touchstart', () => { held = Date.now(); }, { passive: true });
+  box.addEventListener('wheel', () => { held = Date.now(); }, { passive: true });
   box.addEventListener('scroll', () => {
     const k = Math.round(Math.abs(box.scrollLeft) / box.clientWidth);
     if (k !== i && k < n) i = k;
@@ -572,7 +579,7 @@ function wireSlider(pane) {
   }, { passive: true });
   [...box.children].forEach(b => b.onclick = () => { const p = S.products.find(x => x.id === b.dataset.p); if (p) openProduct(p); });
   // moves by itself every 4 seconds, only while the home screen is in view
-  if (n > 1) slideT = setInterval(() => { if (S.view === 'home' && !document.hidden && !overlays.length) go(i + 1); }, 4000);
+  if (n > 1) slideT = setInterval(() => { if (S.view === 'home' && !document.hidden && !overlays.length && Date.now() - held > 8000) go(i + 1); }, 4000);
 }
 
 // ---------- rail ----------
@@ -581,7 +588,7 @@ function renderRail() {
   const cats = [...new Set(S.products.map(p => p.cat))];
   const shown = S.cat == null ? S.products : S.products.filter(p => p.cat === S.cat);
   const clothes = shown.filter(p => !p.acc), shelf = shown.filter(p => p.acc);
-  const sec = (t, n) => `<div class="sec"><h2>${t}</h2><small>${n}</small>${ico.back}</div>`;
+  const sec = (t, n) => `<div class="sec"><h2>${t}</h2><small>${n}</small></div>`;
   const quick = p => {
     if (!p.acc || soldOut(p)) return '';
     if (isColor(p)) return `<div class="qa">${ico.plus}${p.vs.map(v => `<button class="qs" data-p="${p.id}" data-v="${v.id}" ${v.stock > 0 ? '' : 'disabled'} title="${esc(v.size)}" aria-label="أضف ${esc(p.name)} ${esc(v.size)} للكيس" style="background:${SWATCH[v.size] || '#ddd'}"></button>`).join('')}</div>`;
@@ -619,7 +626,8 @@ function renderRail() {
   pane.querySelectorAll('.qs, .qp').forEach(b => b.onclick = () => {
     const p = S.products.find(x => x.id === b.dataset.p), v = p && p.vs.find(x => x.id === b.dataset.v);
     if (!v || v.stock <= 0) return;
-    addToBag(p, v); toast(`انضافت ${p.name}${isColor(p) || p.vs.length > 1 ? ` (${v.size})` : ''} للكيس`);
+    if (!addToBag(p, v)) { toast('وصلت للكمية المتوفرة من هاللون'); return; }
+    toast(`انضافت ${p.name}${isColor(p) || p.vs.length > 1 ? ` (${v.size})` : ''} للكيس`);
     b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 300);
   });
 }
@@ -653,7 +661,7 @@ function openProduct(p, list = S.products) {
         if (!sel || packing) return;
         packing = true; draw(); sheet.querySelector('.big').classList.add('packing');
         sheet.querySelectorAll('.nv').forEach(b => b.disabled = true);
-        setTimeout(() => { const v = p.vs.find(x => x.id === sel); addToBag(p, v); toast(`انضافت ${p.name} (${v.size}) للكيس`); if (overlays.length) history.back(); }, 1100);
+        setTimeout(() => { const v = p.vs.find(x => x.id === sel); if (addToBag(p, v)) toast(`انضافت ${p.name} (${v.size}) للكيس`); else toast('وصلت للكمية المتوفرة من هاللون'); if (overlays.length) history.back(); }, 1100);
       };
       sheet.querySelector('.big .art').onclick = add; // tap the item itself, like the video
       draw();
@@ -697,7 +705,7 @@ function openStylist() {
       sheet.querySelector('.btn').onclick = () => {
         if (!sel.length) return;
         if (!fresh.length) { history.back(); setTimeout(openBag, 350); return; }
-        fresh.forEach(x => addToBag(x.p, x.v));
+        if (!fresh.map(x => addToBag(x.p, x.v)).some(Boolean)) { toast('وصلت للكمية المتوفرة من هاللون'); return; }
         toast(fresh.length > 1 ? `انضافت ${fresh.length} قطع للكيس` : `انضافت ${fresh[0].p.name} (${fresh[0].v.size}) للكيس`);
         history.back();
       };
@@ -714,7 +722,7 @@ function openBag() {
         <div class="qty"><button data-i="${i}" data-d="-1" aria-label="نقّص">${ico.minus}</button><b>${l.q}</b><button data-i="${i}" data-d="1" aria-label="زيد" ${l.q >= cap(l.v) ? 'disabled style="opacity:.3"' : ''}>${ico.plus}</button></div></div>`).join('');
       sheet.querySelector('#bagbody').innerHTML = `<div class="bagtitle"><h2>كيسك</h2><button class="x" aria-label="سكّر">${ico.x}</button></div><hr>
         ${S.bag.length ? lines : '<div class="empty">الكيس فارغ</div>'}
-        ${bundleDiscount() ? `<div class="total disc"><span>خصم الباكج</span><b>− ${iqd(bundleDiscount())}</b></div>` : ''}
+        ${bundleDiscount() ? `<div class="total sub"><span>المجموع</span><b>${iqd(bagTotal())}</b></div><div class="total disc"><span>خصم الباكج</span><b>− ${iqd(bundleDiscount())}</b></div>` : ''}
         <div class="total"><span>الإجمالي</span><b>${iqd(bagTotal() - bundleDiscount())}</b></div>${bagBtn('اطلب', !S.bag.length, ico.back)}`;
       sheet.querySelector('.x').onclick = () => history.back();
       sheet.querySelectorAll('.qty button').forEach(b => b.onclick = () => {
