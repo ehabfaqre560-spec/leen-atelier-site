@@ -119,9 +119,9 @@ header .logo{font-size:30px;line-height:1}
 .item .nm svg{width:12px;height:12px;color:var(--muted)}
 .item .pr{font-size:11px;color:var(--muted)}
 .sold{display:inline-block;margin-inline-start:6px;padding:0 6px;border-radius:8px;background:#EFE3E6;color:var(--wine);font-size:10px;font-weight:700}
-.shelf{height:210px;margin-top:6px;background:linear-gradient(#EFE8DE,#E6DCCD)}
+.shelf{height:250px;margin-top:6px;background:linear-gradient(#EFE8DE,#E6DCCD)}
 .shelf .hscroll{gap:10px}
-.shelf .item{flex-basis:120px}
+.shelf .item{flex-basis:160px}
 .plank{height:8px;background:#CBB89F;box-shadow:0 3px 4px rgba(0,0,0,.13);margin-bottom:8px;width:100%}
 .empty{padding:32px;text-align:center;color:var(--muted)}
 
@@ -573,7 +573,7 @@ function openProduct(p, list = S.products) {
         <div class="hint">${out ? 'هاي القطعة خلصت حالياً' : isColor(p) ? 'اختار اللون، بعدين دوس على الجنطة' : p.acc ? 'دوس على الزر حتى نحطها بالكيس' : 'اختار المقاس، بعدين دوس على القطعة'}</div>
         <h2 class="pname">${esc(p.name)}</h2><div class="pprice">${iqd(p.price)}${out ? '<span class="sold">خلصت</span>' : ''}</div>
         <div class="caps" style="margin-bottom:6px">${isColor(p) ? 'اللون' : p.acc ? 'النوع' : 'المقاس'}</div><div id="psz"></div>
-        <p class="desc">${esc(p.desc)}</p><div class="note">الأسعار والمقاسات للعرض فقط.</div><div id="pbtn"></div>`;
+        <p class="desc">${esc(p.desc)}</p><div style="height:10px"></div><div id="pbtn"></div>`;
       sheet.querySelector('.x').onclick = () => history.back();
       sheet.querySelector('#pprev').onclick = () => { i--; render(); };
       sheet.querySelector('#pnext').onclick = () => { i++; render(); };
