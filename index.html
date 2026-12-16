@@ -582,7 +582,7 @@ function openStylist() {
   if (!picked.length) picked = [items[0].k];
   openOverlay('<div id="sty"></div>', sheet => {
     const draw = () => {
-      const sel = items.filter(x => picked.includes(x.k)), fresh = sel.filter(x => !inBag.has(x.k));
+      const sel = picked.map(k => items.find(x => x.k === k)).filter(Boolean), fresh = sel.filter(x => !inBag.has(x.k));
       const total = fresh.reduce((a, x) => a + x.p.price, 0), w = 400, h = 520;
       const card = x => `<figure class="mcard">${x.v.model
         ? `<img src="${esc(x.v.model)}" alt="${esc(x.p.name)} ${esc(x.v.size)} على موديل" loading="lazy">`
