@@ -562,7 +562,9 @@ function wireSlider(pane) {
   const box = pane.querySelector('#slides2'); if (!box) return;
   const dots = pane.querySelectorAll('#sdots i'), n = box.children.length;
   let i = 0;
-  const go = k => { i = (k + n) % n; box.children[i].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }); };
+  // scroll only the slider itself (scrollIntoView would also jump the whole page back to the top)
+  const rtl = getComputedStyle(box).direction === 'rtl';
+  const go = k => { i = (k + n) % n; box.scrollTo({ left: (rtl ? -1 : 1) * i * box.clientWidth, behavior: 'smooth' }); };
   box.addEventListener('scroll', () => {
     const k = Math.round(Math.abs(box.scrollLeft) / box.clientWidth);
     if (k !== i && k < n) i = k;
