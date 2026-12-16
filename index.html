@@ -695,7 +695,7 @@ function openCheckout(push = true) {
     } catch (x) {
       err.textContent = x instanceof TypeError ? 'صار خطأ بالاتصال، حاول مرة ثانية' : friendly(x.message);
       if (/out of stock|unavailable/.test(x.message)) {
-        try { await loadCatalog(); renderRunway(); renderRail(); sums(); err.textContent += ' — حدّثنا الكيس حسب المتوفر'; } catch {}
+        try { await loadCatalog(); renderRail(); sums(); err.textContent += ' — حدّثنا الكيس حسب المتوفر'; } catch {}
       }
       btn.disabled = false; btn.querySelector('span').textContent = 'ثبّت الطلب';
     }
@@ -733,7 +733,7 @@ try { const n = (JSON.parse(localStorage.getItem('la_bag')) || []).reduce((a, x)
 async function boot() {
   try {
     await loadCatalog();
-    renderRunway(); renderRail();
+    renderRail();
   } catch {
     const fail = '<div class="fail">ما گدرنا نحمّل البيانات، تأكد من النت.<br><button onclick="location.reload()">حاول مرة ثانية</button></div>';
     $('#railPane').innerHTML = fail;
