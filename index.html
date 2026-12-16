@@ -598,7 +598,7 @@ function renderRail() {
     <div class="chips">${[null, ...cats].map(c => `<button class="chip${S.cat === c ? ' on' : ''}" data-c="${c == null ? '' : esc(c)}">${c == null ? 'الكل' : esc(c)}</button>`).join('')}</div>
     ${clothes.length ? sec('ملابس', clothes.length) + `<div class="rail"><div class="bar"></div><div class="hscroll">${clothes.map(p => item(p)).join('')}</div></div>` : ''}
     ${shelf.length ? sec('فاترينة', shelf.length) + `<div class="shelf"><div class="hscroll">${shelf.map(p => item(p, true)).join('')}</div></div>` : ''}
-    ${shown.length ? '' : '<div class="empty">ماكو قطع بهذا القسم</div>'}${S.cat == null ? bundles : ''}<div style="height:12px"></div></div>`;
+    ${shown.length ? '' : '<div class="empty">ماكو قطع بهذا القسم</div>'}${bundles}<div style="height:12px"></div></div>`;
   wireSlider(pane);
   pane.querySelectorAll('.badd').forEach(b => b.onclick = () => {
     const bu = S.bundles.find(x => x.id === b.dataset.b); if (!bu) return;
