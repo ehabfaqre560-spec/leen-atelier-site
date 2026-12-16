@@ -112,6 +112,30 @@ header .logo{font-size:30px;line-height:1}
 #rail{height:100%;overflow-y:auto;padding-bottom:24px}
 .style{margin:4px 16px 12px;height:46px;width:calc(100% - 32px);border-radius:10px;background:var(--wine);color:#fff;display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:700}
 .style span{flex:1;text-align:start}.style svg{width:18px;height:18px}
+.announce{background:var(--wine);color:#fff;font-size:12px;text-align:center;padding:7px 12px;margin:0 0 10px}
+.tagline{margin:0 16px 10px;color:var(--muted);font-size:13px}
+.slider{margin:0 16px 12px;position:relative}
+.slides2{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:12px;scrollbar-width:none}
+.slides2::-webkit-scrollbar{display:none}
+.slide2{flex:none;width:100%;height:170px;scroll-snap-align:start;background:var(--wine) center/cover no-repeat;display:flex;align-items:flex-end;padding:0;text-align:right}
+.slide2 span{display:block;width:100%;padding:28px 14px 12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.slide2 b{display:block;font:400 26px/1.1 Amiri,serif}
+.slide2 small{display:block;font-size:12px;opacity:.9;margin-top:4px}
+.sdots{position:absolute;bottom:8px;left:12px;display:flex;gap:5px}
+.sdots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.5);transition:width .2s}
+.sdots i.on{width:16px;background:#fff}
+.bundles{padding:6px 16px 4px;gap:10px}
+.bcard{flex:none;width:220px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.bpics{display:flex;gap:4px;height:70px}
+.bpics span{position:relative;flex:1;background:var(--card);border-radius:6px;overflow:hidden}
+.bpics span>*{width:100%;height:100%;object-fit:contain}
+.bpics em{position:absolute;top:2px;left:4px;font-style:normal;font-size:11px;font-weight:700;color:var(--wine)}
+.bcard small{color:var(--muted);font-size:11px;min-height:28px}
+.bprice{display:flex;gap:8px;align-items:baseline}.bprice s{color:var(--muted);font-size:12px}.bprice b{color:var(--wine)}
+.bsave{font-size:11px;color:var(--wine);font-weight:700}
+.badd{margin-top:4px;height:36px;border-radius:8px;background:var(--wine);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.badd:disabled{opacity:.4}
+.total.disc b,.sum.disc b{color:var(--wine)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px}
 .chip{padding:4px 12px;border:1px solid var(--line);border-radius:20px;font-size:12px;color:var(--muted)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -414,18 +438,50 @@ function toProduct(j) {
   return { id: j.id, name: j.name_ar, desc: j.description_ar || '', cat: j.categories?.name_ar || '', acc: j.kind === 'accessory',
            price: j.price_iqd, img: pub(j.image_path), vs, art: artFor(j.name_ar || '', j.kind === 'accessory') };
 }
-const S = { products: [], looks: [], byVariant: new Map(), bag: [], tab: 'rail', cat: null, look: 0, view: 'home' };
+const S = { cfg: { fee: { baghdad: 5000, other: 8000 }, texts: {} }, banners: [], bundles: [], products: [], looks: [], byVariant: new Map(), bag: [], tab: 'rail', cat: null, look: 0, view: 'home' };
 
 async function loadCatalog() {
-  const [ps, ls] = await Promise.all([
+  const [ps, ls, st, bn, bu] = await Promise.all([
     api(`/rest/v1/products?select=${SEL}&is_active=eq.true&order=created_at.asc,id.asc`),
     api(`/rest/v1/looks?select=id,title_ar,poster_path,look_items(products(${SEL}))&is_active=eq.true&order=sort.asc`),
+    api('/rest/v1/store_settings?select=key,value').catch(() => []),
+    api('/rest/v1/banners?select=id,title,subtitle,image_path,product_id&is_active=eq.true&order=sort.asc,created_at.asc').catch(() => []),
+    api('/rest/v1/bundles?select=id,name,description,price_iqd,bundle_items(variant_id,qty)&is_active=eq.true&order=sort.asc,created_at.asc').catch(() => []),
   ]);
+  const cfg = Object.fromEntries(st.map(r => [r.key, r.value]));
+  S.cfg = { fee: cfg.delivery_fee_iqd || S.cfg.fee, texts: cfg.texts || {}, theme: cfg.theme };
+  S.banners = bn.map(b => ({ ...b, img: pub(b.image_path) }));
+  applyTheme();
   S.products = ps.map(toProduct);
   S.looks = ls.map(l => ({ id: l.id, poster: pub(l.poster_path), products: l.look_items.map(i => i.products).filter(Boolean).map(toProduct) })).filter(l => l.products.length);
   S.byVariant.clear();
   for (const p of [...S.looks.flatMap(l => l.products), ...S.products]) for (const v of p.vs) S.byVariant.set(v.id, { p, v });
+  // a bundle shows only when every piece in it is still on sale
+  S.bundles = bu.map(b => ({ ...b, items: b.bundle_items.map(i => ({ ...S.byVariant.get(i.variant_id), q: i.qty })) }))
+    .filter(b => b.items.length && b.items.every(i => i.p))
+    .map(b => ({ ...b, normal: b.items.reduce((a, i) => a + i.p.price * i.q, 0), out: b.items.some(i => i.v.stock < i.q) }))
+    .filter(b => b.price_iqd < b.normal);
   restoreBag();
+}
+
+// owner's colours and texts from the dashboard
+function applyTheme() {
+  const t = S.cfg.theme, r = document.documentElement.style, ok = c => /^#[0-9a-f]{6}$/i.test(c || '');
+  if (t && ok(t.primary)) r.setProperty('--wine', t.primary);
+  if (t && ok(t.background)) { r.setProperty('--cream', t.background); document.querySelector('meta[name=theme-color]').content = t.background; }
+  if (t && ok(t.text)) r.setProperty('--ink', t.text);
+  const x = S.cfg.texts;
+  if (x.brand) { $('#home .logo').textContent = x.brand; document.title = x.brand.replace(/\.$/, '') + ' store'; }
+}
+
+// same rule as bundle_discount() on the server: each bundle as many times as the bag allows, biggest saving first
+function bundleDiscount() {
+  const left = new Map(S.bag.map(l => [l.v.id, l.q]));
+  let total = 0;
+  for (const b of [...S.bundles].sort((a, c) => (c.normal - c.price_iqd) - (a.normal - a.price_iqd))) {
+    while (b.items.every(i => (left.get(i.v.id) || 0) >= i.q)) { b.items.forEach(i => left.set(i.v.id, left.get(i.v.id) - i.q)); total += b.normal - b.price_iqd; }
+  }
+  return Math.min(total, bagTotal());
 }
 
 // anonymous session, created only when someone actually orders
@@ -499,6 +555,24 @@ function show(view) {
   for (const v of ['home', 'checkout', 'receipt']) $('#' + v).classList.toggle('hidden', v !== view);
 }
 
+// ---------- home slider ----------
+let slideT;
+function wireSlider(pane) {
+  clearInterval(slideT);
+  const box = pane.querySelector('#slides2'); if (!box) return;
+  const dots = pane.querySelectorAll('#sdots i'), n = box.children.length;
+  let i = 0;
+  const go = k => { i = (k + n) % n; box.children[i].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }); };
+  box.addEventListener('scroll', () => {
+    const k = Math.round(Math.abs(box.scrollLeft) / box.clientWidth);
+    if (k !== i && k < n) i = k;
+    dots.forEach((d, j) => d.classList.toggle('on', j === i));
+  }, { passive: true });
+  [...box.children].forEach(b => b.onclick = () => { const p = S.products.find(x => x.id === b.dataset.p); if (p) openProduct(p); });
+  // moves by itself every 4 seconds, only while the home screen is in view
+  if (n > 1) slideT = setInterval(() => { if (S.view === 'home' && !document.hidden && !overlays.length) go(i + 1); }, 4000);
+}
+
 // ---------- rail ----------
 function renderRail() {
   const pane = $('#railPane');
@@ -514,11 +588,28 @@ function renderRail() {
   const item = (p, plank) => `<div class="item"><button class="open" data-p="${p.id}"><div class="art">${artHTML(p)}</div>${plank ? '<div class="plank"></div>' : ''}
       <div class="nm"><b>${esc(p.name)}</b>${plank ? '' : ico.nw}</div><div class="pr">${iqd(p.price)}${soldOut(p) ? '<span class="sold">خلصت</span>' : ''}</div></button>${plank ? quick(p) : ''}</div>`;
   const top = pane.querySelector('#rail')?.scrollTop || 0;
-  pane.innerHTML = `<div id="rail"><button class="style" id="styleBtn">${ico.spark}<span>نسّق إطلالة</span>${ico.nw}</button>
+  const x = S.cfg.texts;
+  const slider = S.banners.length ? `<div class="slider"><div class="slides2" id="slides2">${S.banners.map(b => `<button class="slide2" data-p="${b.product_id || ''}" style="${b.img ? `background-image:url('${esc(b.img)}')` : ''}"><span><b>${esc(b.title)}</b>${b.subtitle ? `<small>${esc(b.subtitle)}</small>` : ''}</span></button>`).join('')}</div>${S.banners.length > 1 ? `<div class="sdots" id="sdots">${S.banners.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}</div>` : '';
+  const bundles = S.bundles.length ? sec('باكجات', S.bundles.length) + `<div class="hscroll bundles">${S.bundles.map(b => `<div class="bcard"><div class="bpics">${b.items.map(i => `<span>${artHTML(i.p, false, i.v)}${i.q > 1 ? `<em>×${i.q}</em>` : ''}</span>`).join('')}</div>
+      <b>${esc(b.name)}</b><small>${esc(b.description || b.items.map(i => `${i.q > 1 ? i.q + '× ' : ''}${i.p.name} (${i.v.size})`).join(' + '))}</small>
+      <div class="bprice"><s>${iqd(b.normal)}</s><b>${iqd(b.price_iqd)}</b></div><div class="bsave">توفّر ${iqd(b.normal - b.price_iqd)}</div>
+      <button class="badd" data-b="${b.id}" ${b.out ? 'disabled' : ''}>${b.out ? 'خلصت الكمية' : `${ico.plus} أضف الباكج`}</button></div>`).join('')}</div>` : '';
+  pane.innerHTML = `<div id="rail">${x.announcement ? `<div class="announce">${esc(x.announcement)}</div>` : ''}${x.tagline ? `<p class="tagline">${esc(x.tagline)}</p>` : ''}${slider}<button class="style" id="styleBtn">${ico.spark}<span>نسّق إطلالة</span>${ico.nw}</button>
     <div class="chips">${[null, ...cats].map(c => `<button class="chip${S.cat === c ? ' on' : ''}" data-c="${c == null ? '' : esc(c)}">${c == null ? 'الكل' : esc(c)}</button>`).join('')}</div>
     ${clothes.length ? sec('ملابس', clothes.length) + `<div class="rail"><div class="bar"></div><div class="hscroll">${clothes.map(p => item(p)).join('')}</div></div>` : ''}
     ${shelf.length ? sec('فاترينة', shelf.length) + `<div class="shelf"><div class="hscroll">${shelf.map(p => item(p, true)).join('')}</div></div>` : ''}
-    ${shown.length ? '' : '<div class="empty">ماكو قطع بهذا القسم</div>'}</div>`;
+    ${shown.length ? '' : '<div class="empty">ماكو قطع بهذا القسم</div>'}${S.cat == null ? bundles : ''}<div style="height:12px"></div></div>`;
+  wireSlider(pane);
+  pane.querySelectorAll('.badd').forEach(b => b.onclick = () => {
+    const bu = S.bundles.find(x => x.id === b.dataset.b); if (!bu) return;
+    for (const i of bu.items) {
+      const have = S.bag.find(l => l.v.id === i.v.id)?.q || 0;
+      if (have + i.q > cap(i.v)) { toast('ماكو كمية كافية لهالباكج هسه'); return; }
+    }
+    bu.items.forEach(i => { for (let k = 0; k < i.q; k++) addToBag(i.p, i.v); });
+    toast(`انضاف ${bu.name} للكيس — وفّرت ${iqd(bu.normal - bu.price_iqd)}`);
+    b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 300);
+  });
   pane.querySelector('#rail').scrollTop = top;
   $('#styleBtn').onclick = openStylist;
   pane.querySelectorAll('.chip').forEach(b => b.onclick = () => { S.cat = b.dataset.c || null; renderRail(); });
@@ -621,7 +712,8 @@ function openBag() {
         <div class="qty"><button data-i="${i}" data-d="-1" aria-label="نقّص">${ico.minus}</button><b>${l.q}</b><button data-i="${i}" data-d="1" aria-label="زيد" ${l.q >= cap(l.v) ? 'disabled style="opacity:.3"' : ''}>${ico.plus}</button></div></div>`).join('');
       sheet.querySelector('#bagbody').innerHTML = `<div class="bagtitle"><h2>كيسك</h2><button class="x" aria-label="سكّر">${ico.x}</button></div><hr>
         ${S.bag.length ? lines : '<div class="empty">الكيس فارغ</div>'}
-        <div class="total"><span>الإجمالي</span><b>${iqd(bagTotal())}</b></div>${bagBtn('اطلب', !S.bag.length, ico.back)}`;
+        ${bundleDiscount() ? `<div class="total disc"><span>خصم الباكج</span><b>− ${iqd(bundleDiscount())}</b></div>` : ''}
+        <div class="total"><span>الإجمالي</span><b>${iqd(bagTotal() - bundleDiscount())}</b></div>${bagBtn('اطلب', !S.bag.length, ico.back)}`;
       sheet.querySelector('.x').onclick = () => history.back();
       sheet.querySelectorAll('.qty button').forEach(b => b.onclick = () => {
         const l = S.bag[+b.dataset.i], q = l.q + +b.dataset.d;
@@ -662,7 +754,7 @@ function openCheckout(push = true) {
       <label class="field"><span>العنوان بالتفصيل</span><textarea name="address" autocomplete="street-address"></textarea></label>
       <label class="field"><span>ملاحظات (اختياري)</span><input name="notes"></label>
       <div style="height:8px"></div>
-      <div class="sum"><span>المجموع</span><b id="csub"></b></div><div class="sum"><span>التوصيل</span><b id="cfee"></b></div><hr>
+      <div class="sum"><span>المجموع</span><b id="csub"></b></div><div class="sum disc" id="cdiscrow"><span>خصم الباكج</span><b id="cdisc"></b></div><div class="sum"><span>التوصيل</span><b id="cfee"></b></div><hr>
       <div class="sum big2"><span>الإجمالي</span><b id="ctot"></b></div>
       <p class="err" id="cerr" role="alert"></p><div style="height:16px"></div>
       <button class="btn" id="csubmit" type="submit"><span>ثبّت الطلب</span>${ico.back}</button>
@@ -670,7 +762,11 @@ function openCheckout(push = true) {
     </form>`;
   const f = $('#cform');
   for (const k in draft) f.elements[k].value = draft[k];
-  const sums = () => { const sub = bagTotal(), fee = f.elements.city.value === 'بغداد' ? 5000 : 8000; $('#csub').textContent = iqd(sub); $('#cfee').textContent = iqd(fee); $('#ctot').textContent = iqd(sub + fee); };
+  const sums = () => {
+    const sub = bagTotal(), d = bundleDiscount(), fee = f.elements.city.value === 'بغداد' ? +S.cfg.fee.baghdad : +S.cfg.fee.other;
+    $('#csub').textContent = iqd(sub); $('#cfee').textContent = iqd(fee); $('#ctot').textContent = iqd(sub - d + fee);
+    $('#cdisc').textContent = '− ' + iqd(d); $('#cdiscrow').style.display = d ? '' : 'none';
+  };
   f.oninput = () => { for (const k in draft) draft[k] = f.elements[k].value; sums(); };
   $('#cback').onclick = () => history.back();
   f.onsubmit = async e => {
@@ -712,10 +808,10 @@ function showReceipt(o, items) {
   const units = items.reduce((a, i) => a + i.qty, 0);
   const teeth = Array.from({ length: 41 }, (_, i) => `${100 - i * 2.5},${i % 2 ? 0 : 4}`).join(' ');
   $('#receipt').innerHTML = `<div class="rhead">${ico.check}<span>تم الطلب</span><button id="rclose" aria-label="سكّر">${ico.x}</button></div>
-    <div class="paper"><div class="ptop"><div><div class="tiny">SMSM STORE</div><h2>وصل الطلب</h2></div><div class="seal">S</div></div><hr>
+    <div class="paper"><div class="ptop"><div><div class="tiny">${esc((S.cfg.texts.brand || "smsm").replace(/\.$/, "").toUpperCase())} STORE</div><h2>وصل الطلب</h2></div><div class="seal">S</div></div><hr>
       <div class="two"><div><div class="tiny">رقم الطلب</div><div class="v" dir="ltr">${esc(o.number)}</div></div><div style="text-align:left"><div class="tiny">التاريخ والوقت</div><div class="v" dir="ltr">${t.getFullYear()}/${two(t.getMonth() + 1)}/${two(t.getDate())}  ${two(t.getHours())}:${two(t.getMinutes())}</div></div></div><hr>
       ${items.map(i => `<div class="rl"><div>${esc(i.product_name)}<small>${esc(i.size)}  ·  ${i.qty} × ${iqd(i.unit_price_iqd)}</small></div><b>${iqd(i.unit_price_iqd * i.qty)}</b></div>`).join('')}<hr>
-      <div class="tiny">القطع  ${items.length}    ·    الوحدات  ${units}    ·    التوصيل  ${iqd(o.delivery_iqd)}</div>
+      <div class="tiny">القطع  ${items.length}    ·    الوحدات  ${units}    ·    التوصيل  ${iqd(o.delivery_iqd)}${o.discount_iqd ? `    ·    خصم الباكج  − ${iqd(o.discount_iqd)}` : ''}</div>
       <div class="rtotal"><span>الإجمالي</span><b>${iqd(o.total_iqd)}</b></div></div>
     <svg class="zig" viewBox="0 0 100 4" preserveAspectRatio="none"><polygon points="0,0 100,0 ${teeth}"/></svg>
     <button class="back" id="rback">ارجع للمتجر  ←</button>`;
