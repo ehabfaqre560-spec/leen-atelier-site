@@ -195,6 +195,15 @@ header .logo{display:flex;flex-direction:column;align-items:flex-start;line-heig
 .big .art svg,.big .art img{width:100%;height:100%;object-fit:contain}
 .big .packed{display:grid;place-items:center;transform:scale(.3);opacity:0;pointer-events:none}
 .big.packing .art{transform:scale(.3);opacity:0}.big.packing .packed{transform:none;opacity:1}
+.pics{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.pics::-webkit-scrollbar{display:none}
+.pics img{flex:none;width:100%;height:100%;object-fit:contain;scroll-snap-align:center}
+.pdots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.pdots i{width:7px;height:7px;border-radius:4px;background:rgba(0,0,0,.18);pointer-events:auto;cursor:pointer;transition:width .2s}
+.pdots i.on{width:18px;background:var(--wine)}
+.was{color:var(--muted);font-weight:400;text-decoration-thickness:1.5px}
+.now.sale{color:var(--wine);font-weight:700}
+.from{font-size:.8em;color:var(--muted);font-weight:400}
 .big .r360{position:absolute;bottom:8px;right:8px;color:var(--muted);pointer-events:none}
 .pbag{position:relative;width:130px;height:160px}
 .pbag i{position:absolute;top:0;left:35px;width:60px;height:50px;border:3px solid var(--ink);border-bottom:0;border-radius:30px 30px 0 0}
@@ -390,11 +399,24 @@ function accessorySVG(art) {
   return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${s}</svg>`;
 }
 const photoOf = (p, v) => (v && v.img) || p.img || (p.vs.find(x => x.img) || {}).img || null;
+// several photos of one colour: swipe between them, dots show where you are
+const picsHTML = (p, v) => {
+  const pics = (v && v.pics && v.pics.length) ? v.pics : null;
+  if (!pics || pics.length < 2) return artHTML(p, true, v);
+  return `<div class="pics" id="pics">${pics.map((src, i) => `<img src="${esc(src)}" alt="${esc(p.name)} ${esc(v.size)} — صورة ${i + 1}" ${i ? 'loading="lazy"' : ''}>`).join('')}</div>
+    <div class="pdots" aria-hidden="true">${pics.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>`;
+};
+function wirePics(root) {
+  const box = root.querySelector('#pics'); if (!box) return;
+  const dots = root.querySelectorAll('.pdots i');
+  box.addEventListener('scroll', () => { const k = Math.round(Math.abs(box.scrollLeft) / box.clientWidth); dots.forEach((d, j) => d.classList.toggle('on', j === k)); }, { passive: true });
+  dots.forEach((d, j) => d.onclick = e => { e.stopPropagation(); box.scrollTo({ left: (getComputedStyle(box).direction === 'rtl' ? -1 : 1) * j * box.clientWidth, behavior: 'smooth' }); });
+}
 const artHTML = (p, hanger = true, v) => { const src = photoOf(p, v); return src ? `<img src="${esc(src)}" alt="${esc(p.name)}" loading="lazy">` : (p.acc ? accessorySVG(p.art) : garmentSVG(p.art, hanger)); };
 // colours instead of sizes (bags): anything that is not a clothing size
 const isColor = p => p.vs.length > 0 && !p.vs.some(v => /^(XXS|XS|S|M|L|XL|XXL|موحد)$/.test(v.size));
 const pickWord = p => isColor(p) ? 'اختار اللون' : 'اختار المقاس';
-const SWATCH = { 'بني': '#7A4E2D', 'أسود': '#1C1714', 'اسود': '#1C1714', 'أبيض': '#F4EFE6', 'ابيض': '#F4EFE6', 'عسلي': '#B5762D', 'بيج': '#D9C3A0', 'أحمر': '#9E1B32', 'وردي': '#E8A6B8', 'كحلي': '#1F2A4D', 'أخضر': '#3C6E47', 'رصاصي': '#8C8C8C', 'ذهبي': '#C9A44C', 'فضي': '#C0C4C8' };
+const SWATCH = { 'بني': '#7A4E2D', 'أسود': '#1C1714', 'اسود': '#1C1714', 'أبيض': '#F4EFE6', 'ابيض': '#F4EFE6', 'عسلي': '#B5762D', 'بيج': '#D9C3A0', 'أحمر': '#9E1B32', 'وردي': '#E8A6B8', 'كحلي': '#1F2A4D', 'أخضر': '#3C6E47', 'رصاصي': '#8C8C8C', 'رمادي': '#8C8C8C', 'خمري': '#6E1F2F', 'نبيذي': '#6E1F2F', 'ذهبي': '#C9A44C', 'فضي': '#C0C4C8' };
 const firstInStock = p => (p.vs.find(v => v.stock > 0) || {}).id || null;
 
 function figure(fx, fy, hgt, top, pants, delay, alpha, art, main, bag) {
@@ -437,8 +459,8 @@ function runwaySVG(prod) {
 }
 
 // ---------- data (REST, no libraries) ----------
-const SEL = 'id,name_ar,description_ar,kind,price_iqd,image_path,categories(name_ar),product_variants(id,size,stock,sort,image_path,model_image_path)';
-const pub = p => p ? `${SB}/storage/v1/object/public/catalog/${p}` : null;
+const SEL = 'id,name_ar,description_ar,kind,price_iqd,compare_at_iqd,image_path,categories(name_ar),product_variants(id,size,stock,sort,image_path,model_image_path,price_iqd,gallery)';
+const pub = p => !p ? null : /^https?:\/\//.test(p) ? p : `${SB}/storage/v1/object/public/catalog/${p}`;
 async function api(path, opt = {}, token) {
   const r = await fetch(SB + path, { ...opt, headers: { apikey: KEY, Authorization: 'Bearer ' + (token || KEY), 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   const txt = await r.text();
@@ -447,9 +469,14 @@ async function api(path, opt = {}, token) {
   return body;
 }
 function toProduct(j) {
-  const vs = (j.product_variants || []).slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)).map(v => ({ ...v, img: pub(v.image_path), model: pub(v.model_image_path) }));
+  // each colour: its own price (or the piece's), its own photos (first = main photo)
+  const vs = (j.product_variants || []).slice().sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0)).map(v => ({
+    ...v, img: pub(v.image_path), model: pub(v.model_image_path), price: v.price_iqd || j.price_iqd,
+    pics: [v.image_path, ...(v.gallery || [])].filter(Boolean).map(pub) }));
+  const live = vs.filter(v => v.stock > 0), prices = (live.length ? live : vs).map(v => v.price);
   return { id: j.id, name: j.name_ar, desc: j.description_ar || '', cat: j.categories?.name_ar || '', acc: j.kind === 'accessory',
-           price: j.price_iqd, img: pub(j.image_path), vs, art: artFor(j.name_ar || '', j.kind === 'accessory') };
+           price: j.price_iqd, was: j.compare_at_iqd || null, from: prices.length ? Math.min(...prices) : j.price_iqd,
+           many: new Set(prices).size > 1, img: pub(j.image_path), vs, art: artFor(j.name_ar || '', j.kind === 'accessory') };
 }
 const S = { cfg: { fee: { baghdad: 5000, other: 8000 }, texts: {} }, banners: [], bundles: [], products: [], looks: [], byVariant: new Map(), bag: [], tab: 'rail', cat: null, look: 0, view: 'home' };
 
@@ -472,7 +499,7 @@ async function loadCatalog() {
   // a bundle shows only when every piece in it is still on sale
   S.bundles = bu.map(b => ({ ...b, items: b.bundle_items.map(i => ({ ...S.byVariant.get(i.variant_id), q: i.qty })) }))
     .filter(b => b.items.length && b.items.every(i => i.p))
-    .map(b => ({ ...b, normal: b.items.reduce((a, i) => a + i.p.price * i.q, 0), out: b.items.some(i => i.v.stock < i.q) }))
+    .map(b => ({ ...b, normal: b.items.reduce((a, i) => a + i.v.price * i.q, 0), out: b.items.some(i => i.v.stock < i.q) }))
     .filter(b => b.price_iqd < b.normal);
   restoreBag();
 }
@@ -530,7 +557,7 @@ async function session() {
 
 // ---------- bag ----------
 const bagCount = () => S.bag.reduce((a, l) => a + l.q, 0);
-const bagTotal = () => S.bag.reduce((a, l) => a + l.q * l.p.price, 0);
+const bagTotal = () => S.bag.reduce((a, l) => a + l.q * l.v.price, 0);
 const cap = v => Math.min(10, v.stock);
 function saveBag() { try { localStorage.setItem('la_bag', JSON.stringify(S.bag.map(l => [l.v.id, l.q]))); } catch {} renderBadge(); }
 function restoreBag() {
@@ -556,6 +583,9 @@ function sizesHTML(p, sel) {
   return `<div class="sizes">${p.vs.map(v => `<button class="size${sel === v.id ? ' on' : ''}" data-v="${v.id}" ${v.stock > 0 ? '' : 'disabled'} aria-label="${col ? 'لون' : 'مقاس'} ${esc(v.size)}" aria-pressed="${sel === v.id}">${col && SWATCH[v.size] ? `<i class="sw" style="background:${SWATCH[v.size]}"></i>` : ''}${esc(v.size)}</button>`).join('')}</div>`;
 }
 const soldOut = p => p.vs.every(v => v.stock <= 0);
+// price for a colour (or the lowest, "من"), with the old price struck through when the owner set one
+const priceHTML = (p, v) => { const now = v ? v.price : p.from, was = p.was && p.was > now ? p.was : null;
+  return `${!v && p.many ? '<small class="from">من</small> ' : ''}<span class="now${was ? ' sale' : ''}">${iqd(now)}</span>${was ? ` <s class="was">${iqd(was)}</s>` : ''}`; };
 const bagBtn = (label, disabled, icon = ico.bag) => `<button class="btn" ${disabled ? 'disabled' : ''}><span>${label}</span>${icon}</button>`;
 
 // overlays close with the phone's back button too
@@ -622,7 +652,7 @@ function renderRail() {
     return `<div class="qa"><button class="qp" data-p="${p.id}" data-v="${firstInStock(p)}" aria-label="أضف ${esc(p.name)} للكيس">${ico.plus} أضف</button></div>`;
   };
   const item = (p, plank) => `<div class="item"><button class="open" data-p="${p.id}"><div class="art">${artHTML(p)}</div>${plank ? '<div class="plank"></div>' : ''}
-      <div class="nm"><b>${esc(p.name)}</b>${plank ? '' : ico.nw}</div><div class="pr">${iqd(p.price)}${soldOut(p) ? '<span class="sold">خلصت</span>' : ''}</div></button>${plank ? quick(p) : ''}</div>`;
+      <div class="nm"><b>${esc(p.name)}</b>${plank ? '' : ico.nw}</div><div class="pr">${priceHTML(p)}${soldOut(p) ? '<span class="sold">خلصت</span>' : ''}</div></button>${plank ? quick(p) : ''}</div>`;
   const top = pane.querySelector('#rail')?.scrollTop || 0;
   const x = S.cfg.texts;
   const slider = S.banners.length ? `<div class="slider"><div class="slides2" id="slides2">${S.banners.map(b => `<button class="slide2" data-p="${b.product_id || ''}" style="${b.img ? `background-image:url('${esc(b.img)}')` : ''}"><span><b>${esc(b.title)}</b>${b.subtitle ? `<small>${esc(b.subtitle)}</small>` : ''}</span></button>`).join('')}</div>${S.banners.length > 1 ? `<div class="sdots" id="sdots">${S.banners.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}</div>` : '';
@@ -670,9 +700,9 @@ function openProduct(p, list = S.products) {
       let sel = (p.vs.length === 1 || isColor(p)) ? firstInStock(p) : null, packing = false;
       const out = soldOut(p);
       sheet.querySelector('#pbody').innerHTML = `<div class="sheethead"><button class="nv" id="pprev" aria-label="القطعة السابقة" ${i > 0 ? '' : 'disabled'}>${ico.fwd}</button><button class="nv" id="pnext" aria-label="القطعة التالية" ${i < list.length - 1 ? '' : 'disabled'}>${ico.back}</button><button class="x" aria-label="سكّر">${ico.x}</button></div>
-        <div class="big">${p.acc ? '' : '<div class="bar"></div>'}<div class="art" id="part">${artHTML(p, true, p.vs.find(v => v.id === sel))}</div><div class="packed"><div class="pbag"><i></i><b style="font-family:Cinzel,Georgia,serif;font-style:normal;font-weight:700;letter-spacing:.08em">SMSMA</b></div></div><span class="r360">${ico.r360}</span></div>
+        <div class="big">${p.acc ? '' : '<div class="bar"></div>'}<div class="art" id="part">${picsHTML(p, p.vs.find(v => v.id === sel))}</div><div class="packed"><div class="pbag"><i></i><b style="font-family:Cinzel,Georgia,serif;font-style:normal;font-weight:700;letter-spacing:.08em">SMSMA</b></div></div><span class="r360">${ico.r360}</span></div>
         <div class="hint">${out ? 'هاي القطعة خلصت حالياً' : isColor(p) ? 'اختار اللون، بعدين دوس على الجنطة' : p.acc ? 'دوس على الزر حتى نحطها بالكيس' : 'اختار المقاس، بعدين دوس على القطعة'}</div>
-        <h2 class="pname">${esc(p.name)}</h2><div class="pprice">${iqd(p.price)}${out ? '<span class="sold">خلصت</span>' : ''}</div>
+        <h2 class="pname">${esc(p.name)}</h2><div class="pprice" id="pprice">${priceHTML(p, p.vs.find(v => v.id === sel))}${out ? '<span class="sold">خلصت</span>' : ''}</div>
         <div class="caps" style="margin-bottom:6px">${isColor(p) ? 'اللون' : p.acc ? 'النوع' : 'المقاس'}</div><div id="psz"></div>
         <p class="desc">${esc(p.desc)}</p><div style="height:10px"></div><div id="pbtn"></div>`;
       sheet.querySelector('.x').onclick = () => history.back();
@@ -681,7 +711,7 @@ function openProduct(p, list = S.products) {
       const draw = () => {
         sheet.querySelector('#psz').innerHTML = sizesHTML(p, sel);
         sheet.querySelector('#pbtn').innerHTML = bagBtn(packing ? 'دا نغلّفها...' : out ? 'خلصت الكمية' : (sel ? 'أضف للكيس' : pickWord(p)), !sel || packing);
-        sheet.querySelectorAll('.size').forEach(b => b.onclick = () => { if (!packing) { sel = b.dataset.v; draw(); sheet.querySelector('#part').innerHTML = artHTML(p, true, p.vs.find(v => v.id === sel)); } });
+        sheet.querySelectorAll('.size').forEach(b => b.onclick = () => { if (!packing) { sel = b.dataset.v; draw(); const v = p.vs.find(v => v.id === sel); sheet.querySelector('#part').innerHTML = picsHTML(p, v); wirePics(sheet); sheet.querySelector('#pprice').innerHTML = priceHTML(p, v); } });
         sheet.querySelector('#pbtn .btn').onclick = add;
       };
       const add = () => {
@@ -691,6 +721,7 @@ function openProduct(p, list = S.products) {
         setTimeout(() => { const v = p.vs.find(x => x.id === sel); if (addToBag(p, v)) toast(`انضافت ${p.name} (${v.size}) للكيس`); else toast('وصلت للكمية المتوفرة من هاللون'); if (overlays.length) history.back(); }, 1100);
       };
       sheet.querySelector('.big .art').onclick = add; // tap the item itself, like the video
+      wirePics(sheet);
       draw();
     };
     render();
@@ -711,7 +742,7 @@ function openStylist() {
   openOverlay('<div id="sty"></div>', sheet => {
     const draw = () => {
       const sel = picked.map(k => items.find(x => x.k === k)).filter(Boolean), fresh = sel.filter(x => !inBag.has(x.k));
-      const total = fresh.reduce((a, x) => a + x.p.price, 0), w = 400, h = 520;
+      const total = fresh.reduce((a, x) => a + x.v.price, 0), w = 400, h = 520;
       const card = x => `<figure class="mcard">${x.v.model
         ? `<img src="${esc(x.v.model)}" alt="${esc(x.p.name)} ${esc(x.v.size)} على موديل" loading="lazy">`
         : `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><rect x="-800" y="-800" width="${w+1600}" height="${h+800}" fill="#F3EEE7"/><path d="M${w*.2} ${h}V${h*.32}A${w*.3} ${w*.3} 0 0 1 ${w*.8} ${h*.32}V${h}Z" fill="#E9E1D6"/><rect x="-800" y="${h*.86}" width="${w+1600}" height="${h*.14+800}" fill="#E4DCD0"/>${figure(w*.5, h*.95, h*.78, '#F4F1EA', '#CBB8A0', 0, 1, x.p.art, true, photoOf(x.p, x.v))}</svg>`}
@@ -745,7 +776,7 @@ function openStylist() {
 function openBag() {
   openOverlay('<div id="bagbody"></div>', sheet => {
     const draw = () => {
-      const lines = S.bag.map((l, i) => `<div class="line"><div class="t">${artHTML(l.p, false, l.v)}</div><div class="d">${esc(l.p.name)}<small>${esc(l.v.size)}  ·  ${iqd(l.p.price)}</small></div>
+      const lines = S.bag.map((l, i) => `<div class="line"><div class="t">${artHTML(l.p, false, l.v)}</div><div class="d">${esc(l.p.name)}<small>${esc(l.v.size)}  ·  ${iqd(l.v.price)}</small></div>
         <div class="qty"><button data-i="${i}" data-d="-1" aria-label="نقّص">${ico.minus}</button><b>${l.q}</b><button data-i="${i}" data-d="1" aria-label="زيد" ${l.q >= cap(l.v) ? 'disabled style="opacity:.3"' : ''}>${ico.plus}</button></div></div>`).join('');
       sheet.querySelector('#bagbody').innerHTML = `<div class="bagtitle"><h2>كيسك</h2><button class="x" aria-label="سكّر">${ico.x}</button></div><hr>
         ${S.bag.length ? lines : '<div class="empty">الكيس فارغ</div>'}

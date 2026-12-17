@@ -78,6 +78,20 @@
           });
         } catch (e) {}
       };
+      // Phone photos are often 3–8 MB. Before uploading, shrink to at most 1400px and save as WebP (~150 KB),
+      // so the shop and this dashboard stay fast on phones. Transparent PNGs keep their transparency.
+      window.smsmShrink = async function (bytes, maxSide, quality) {
+        try {
+          var bmp = await createImageBitmap(new Blob([bytes]));
+          var k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+          var w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+          var blob = await new Promise(function (r) { c.toBlob(r, 'image/webp', quality); });
+          if (!blob || blob.type !== 'image/webp') return null;   // browser cannot make WebP: upload the original
+          return new Uint8Array(await blob.arrayBuffer());
+        } catch (e) { return null; }
+      };
       window.smsmNotify = function (title, body) {
         if (document.hidden) { unseen++; document.title = '(' + unseen + ') طلب جديد — ' + base; }
         if (!('Notification' in window) || Notification.permission !== 'granted') return;
