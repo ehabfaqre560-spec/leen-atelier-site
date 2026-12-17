@@ -6,12 +6,12 @@ if (/type=recovery|access_token=|error_code=/.test(location.hash + location.sear
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F1EA">
-<meta name="description" content="smsm store — ملابس وإكسسوارات">
-<title>smsm store</title>
+<meta name="description" content="SMSMA STORE — جنط مختارة، توصيل لكل العراق">
+<title>SMSMA STORE</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icons/Icon-192.png">
 <link rel="manifest" href="manifest.json">
-<meta name="apple-mobile-web-app-title" content="smsm store">
+<meta name="apple-mobile-web-app-title" content="SMSMA">
 <script>
   // Old dashboard links (?admin or #admin) go to the dashboard's own page.
   if (/admin/.test(location.search + location.hash)) location.replace('admin/');
@@ -19,6 +19,7 @@ if (/type=recovery|access_token=|error_code=/.test(location.hash + location.sear
 <style>
 @font-face{font-family:Cairo;font-weight:400;font-display:swap;src:url(fonts/Cairo_400Regular.woff2) format("woff2")}
 @font-face{font-family:Cairo;font-weight:700;font-display:swap;src:url(fonts/Cairo_700Bold.woff2) format("woff2")}
+@font-face{font-family:Cinzel;font-weight:700;font-display:swap;src:url(fonts/Cinzel_700.woff2) format("woff2")}
 @font-face{font-family:Amiri;font-style:normal;font-display:swap;src:url(fonts/Amiri_400Regular.woff2) format("woff2")}
 @font-face{font-family:Amiri;font-style:italic;font-display:swap;src:url(fonts/Amiri_400Regular_Italic.woff2) format("woff2")}
 :root{--cream:#F6F1EA;--wine:#6B0F31;--magenta:#B0124F;--line:#E4DBD0;--ink:#1E1714;--muted:#6E625A;--card:#EDE6DC}
@@ -38,7 +39,18 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* header */
 header{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
-header .logo{font-size:30px;line-height:1}
+header .logo{display:flex;flex-direction:column;align-items:flex-start;line-height:1;font-style:normal;font-family:Cinzel,Georgia,serif;color:var(--ink)}
+/* the name: each letter rises in one after another, then a gold glint runs across it every few seconds */
+.logo .nm{font-weight:700;font-size:23px;letter-spacing:.14em;white-space:nowrap}
+.logo .nm span{display:inline-block;opacity:0}
+.logo.play .nm span{opacity:1;animation:lgIn .7s cubic-bezier(.2,.9,.25,1.2) both,lgGlint 7s ease-in-out infinite;animation-delay:calc(var(--i)*80ms),calc(1.6s + var(--i)*110ms)}
+.logo .sub{font-weight:700;font-size:8.5px;letter-spacing:.62em;margin-top:4px;padding-left:2px;opacity:0}
+.logo.play .sub{opacity:.7;animation:lgSub .8s ease both;animation-delay:.6s}
+.logo .sub::before{content:"";display:inline-block;width:14px;height:1px;background:currentColor;vertical-align:middle;margin-right:6px;opacity:.6}
+@keyframes lgIn{from{opacity:0;transform:translateY(60%) rotateX(70deg);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes lgGlint{0%,88%,100%{color:var(--ink);text-shadow:none}93%{color:#C9A35B;text-shadow:0 0 10px rgba(201,163,91,.45)}}
+@keyframes lgSub{from{opacity:0;letter-spacing:1.2em}to{opacity:.7;letter-spacing:.62em}}
+@media (prefers-reduced-motion:reduce){.logo .nm span,.logo .sub{animation:none!important;opacity:1!important}}
 .tabs{flex:1;display:flex;justify-content:center;gap:4px}
 .tab{padding:6px 10px;font-size:14px;color:var(--muted);display:flex;flex-direction:column;align-items:center}
 .tab::after{content:"";height:1.5px;width:0;margin-top:4px;background:var(--ink);transition:width .2s}
@@ -266,7 +278,7 @@ form{padding:8px 20px 28px}
 <div id="app">
   <div id="home" class="view">
     <header>
-      <span class="logo">smsm.</span>
+      <span class="logo" id="logo" aria-label="SMSMA STORE"></span>
       <button class="bagbtn" id="bagbtn" aria-label="الكيس"><svg class="i" viewBox="0 0 24 24"><path d="M5.5 7.5h13l-1 13h-11z"/><path d="M9 9.5V7a3 3 0 0 1 6 0v2.5"/></svg><span class="badge hidden" id="badge"></span></button>
     </header>
     <div class="pane" id="railPane"><div class="spin"></div></div>
@@ -276,7 +288,7 @@ form{padding:8px 20px 28px}
   <div id="toast" role="status"></div>
   <div id="splash">
     <div class="c l"></div><div class="c r"></div>
-    <div class="mid"><div class="L">S<i></i></div><div class="w">SMSM&nbsp;&nbsp;STORE</div></div>
+    <div class="mid"><div class="L">S<i></i></div><div class="w" style="font-family:Cinzel,Georgia,serif;font-weight:700">SMSMA&nbsp;&nbsp;STORE</div></div>
     <button class="skip" id="skip">تخطي</button>
   </div>
 </div>
@@ -368,7 +380,7 @@ function accessorySVG(art) {
     s = `<ellipse cx="${cx}" cy="${cy+14}" rx="40" ry="9" fill="#3B2F2A"/><path d="M${cx-24} ${cy+12}V${cy-14}Q${cx} ${cy-30} ${cx+24} ${cy-14}V${cy+12}Z" fill="#4A3B33"/><rect x="${cx-24}" y="${cy+4}" width="48" height="6" fill="#8E0E43"/>`;
   } else if (art === 'tag') {
     s = `<path d="M${cx-22} ${cy-30}H${cx+14}L${cx+28} ${cy-16}V${cy+30}H${cx-22}Z" fill="#fff" stroke="#CBB89F" stroke-width="1.5"/><circle cx="${cx+14}" cy="${cy-16}" r="3.5" fill="none" stroke="#CBB89F" stroke-width="1.5"/>` +
-        `<text x="${cx+3}" y="${cy+8}" text-anchor="middle" font-family="Amiri,serif" font-style="italic" font-size="15" fill="#6B0F31" direction="ltr">smsm.</text>`;
+        `<text x="${cx+3}" y="${cy+8}" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="11" letter-spacing="1" fill="#6B0F31" direction="ltr">SMSMA</text>`;
   } else {
     const by = cy + h * .08;
     s = `<rect x="${cx-17}" y="${by-h*.21}" width="34" height="${h*.42}" rx="5" fill="#3B3A33" fill-opacity=".9"/><rect x="${cx-14}" y="${by-h*.21+3}" width="28" height="${h*.42-6}" rx="3" fill="#6E6B5C" fill-opacity=".6"/>` +
@@ -472,8 +484,23 @@ function applyTheme() {
   if (t && ok(t.background)) { r.setProperty('--cream', t.background); document.querySelector('meta[name=theme-color]').content = t.background; }
   if (t && ok(t.text)) r.setProperty('--ink', t.text);
   const x = S.cfg.texts;
-  if (x.brand) { $('#home .logo').textContent = x.brand; document.title = x.brand.replace(/\.$/, '') + ' store'; }
+  setLogo();
 }
+
+// "SMSMA STORE" -> name "SMSMA" + small "STORE" under it
+function brandParts() {
+  const b = (S.cfg.texts.brand || 'SMSMA STORE').trim().replace(/\.$/, '');
+  const m = b.match(/^(.*?)\s+store$/i);
+  return { name: (m ? m[1] : b).toUpperCase(), sub: 'STORE' };
+}
+function setLogo() {
+  const { name, sub } = brandParts(), el = $('#logo');
+  el.setAttribute('aria-label', `${name} ${sub}`);
+  el.innerHTML = `<span class="nm" aria-hidden="true">${[...name].map((c, i) => `<span style="--i:${i}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('')}</span><span class="sub" aria-hidden="true">${sub}</span>`;
+  document.title = `${name} ${sub}`;
+  if (!$('#splash')) playLogo();
+}
+function playLogo() { const el = $('#logo'); el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); }
 
 // same rule as bundle_discount() on the server: each bundle as many times as the bag allows, biggest saving first
 function bundleDiscount() {
@@ -643,7 +670,7 @@ function openProduct(p, list = S.products) {
       let sel = (p.vs.length === 1 || isColor(p)) ? firstInStock(p) : null, packing = false;
       const out = soldOut(p);
       sheet.querySelector('#pbody').innerHTML = `<div class="sheethead"><button class="nv" id="pprev" aria-label="القطعة السابقة" ${i > 0 ? '' : 'disabled'}>${ico.fwd}</button><button class="nv" id="pnext" aria-label="القطعة التالية" ${i < list.length - 1 ? '' : 'disabled'}>${ico.back}</button><button class="x" aria-label="سكّر">${ico.x}</button></div>
-        <div class="big">${p.acc ? '' : '<div class="bar"></div>'}<div class="art" id="part">${artHTML(p, true, p.vs.find(v => v.id === sel))}</div><div class="packed"><div class="pbag"><i></i><b>smsm.</b></div></div><span class="r360">${ico.r360}</span></div>
+        <div class="big">${p.acc ? '' : '<div class="bar"></div>'}<div class="art" id="part">${artHTML(p, true, p.vs.find(v => v.id === sel))}</div><div class="packed"><div class="pbag"><i></i><b style="font-family:Cinzel,Georgia,serif;font-style:normal;font-weight:700;letter-spacing:.08em">SMSMA</b></div></div><span class="r360">${ico.r360}</span></div>
         <div class="hint">${out ? 'هاي القطعة خلصت حالياً' : isColor(p) ? 'اختار اللون، بعدين دوس على الجنطة' : p.acc ? 'دوس على الزر حتى نحطها بالكيس' : 'اختار المقاس، بعدين دوس على القطعة'}</div>
         <h2 class="pname">${esc(p.name)}</h2><div class="pprice">${iqd(p.price)}${out ? '<span class="sold">خلصت</span>' : ''}</div>
         <div class="caps" style="margin-bottom:6px">${isColor(p) ? 'اللون' : p.acc ? 'النوع' : 'المقاس'}</div><div id="psz"></div>
@@ -818,7 +845,7 @@ function showReceipt(o, items) {
   const units = items.reduce((a, i) => a + i.qty, 0);
   const teeth = Array.from({ length: 41 }, (_, i) => `${100 - i * 2.5},${i % 2 ? 0 : 4}`).join(' ');
   $('#receipt').innerHTML = `<div class="rhead">${ico.check}<span>تم الطلب</span><button id="rclose" aria-label="سكّر">${ico.x}</button></div>
-    <div class="paper"><div class="ptop"><div><div class="tiny">${esc((S.cfg.texts.brand || "smsm").replace(/\.$/, "").toUpperCase())} STORE</div><h2>وصل الطلب</h2></div><div class="seal">S</div></div><hr>
+    <div class="paper"><div class="ptop"><div><div class="tiny">${esc(brandParts().name)} STORE</div><h2>وصل الطلب</h2></div><div class="seal">S</div></div><hr>
       <div class="two"><div><div class="tiny">رقم الطلب</div><div class="v" dir="ltr">${esc(o.number)}</div></div><div style="text-align:left"><div class="tiny">التاريخ والوقت</div><div class="v" dir="ltr">${t.getFullYear()}/${two(t.getMonth() + 1)}/${two(t.getDate())}  ${two(t.getHours())}:${two(t.getMinutes())}</div></div></div><hr>
       ${items.map(i => `<div class="rl"><div>${esc(i.product_name)}<small>${esc(i.size)}  ·  ${i.qty} × ${iqd(i.unit_price_iqd)}</small></div><b>${iqd(i.unit_price_iqd * i.qty)}</b></div>`).join('')}<hr>
       <div class="tiny">القطع  ${items.length}    ·    الوحدات  ${units}    ·    التوصيل  ${iqd(o.delivery_iqd)}${o.discount_iqd ? `    ·    خصم الباكج  − ${iqd(o.discount_iqd)}` : ''}</div>
@@ -837,6 +864,7 @@ $('#bagbtn').onclick = openBag;
 try { const n = (JSON.parse(localStorage.getItem('la_bag')) || []).reduce((a, x) => a + x[1], 0); if (n) { $('#badge').textContent = n; $('#badge').classList.remove('hidden'); } } catch {}
 
 async function boot() {
+  setLogo();   // show the name straight away; the owner's own name replaces it once settings load
   try {
     await loadCatalog();
     renderRail();
@@ -850,11 +878,11 @@ boot(); // data loads while the curtain is still closed
 (function splash() {
   const sp = $('#splash');
   let done = false;
-  const go = () => { if (done) return; done = true; sp.classList.add('go'); setTimeout(() => sp.remove(), 950); };
+  const go = () => { if (done) return; done = true; sp.classList.add('go'); setTimeout(playLogo, 350); setTimeout(() => sp.remove(), 950); };
   $('#skip').onclick = go;
   // first visit of a session gets the curtain; later visits skip it
   let seen = false; try { seen = sessionStorage.getItem('la_seen'); sessionStorage.setItem('la_seen', 1); } catch {}
-  if (seen) sp.remove(); else setTimeout(go, 1400);
+  if (seen) { sp.remove(); playLogo(); } else setTimeout(go, 1400);
 })();
 </script>
 </body>
